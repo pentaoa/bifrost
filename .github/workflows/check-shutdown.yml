@@ -1,13 +1,13 @@
-name: Check provider shutdown
+name: Benchmark error classification
 on:
   push:
     branches: [check/shutdown-dec14]
 permissions:
   contents: read
 jobs:
-  test:
+  bench:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 15
     env:
       GOWORK: 'off'
     defaults:
@@ -16,16 +16,17 @@ jobs:
     steps:
       - uses: actions/checkout@v6
         with:
+          fetch-depth: 4
           persist-credentials: false
       - uses: actions/setup-go@v6
         with:
           go-version-file: core/go.mod
           cache-dependency-path: core/go.sum
-      - name: Classify retirement and upstream overload
-        run: go test ./schemas -run '^(TestClassifyErrorType|TestClassifierOnlyReturnsPublishedVocabulary)$' -count=1
-      - name: Schema and lifecycle tests
+      - name: Before
         run: |
-          go test ./schemas -count=1
-          go test . -run '^(TestProviderShutdown|TestProviderQueue|TestUpdateProvider|TestRemoveProvider|TestReleaseChannelMessage)' -count=1
-      - name: Shutdown race checks
-        run: go test -race . -run '^TestProviderShutdown' -count=1
+          git restore --source=68ff2e0c2d810ad93e04835ef42b0da1c23a8f34 --worktree -- schemas/errors.go
+          go test ./schemas -run '^$' -bench '^BenchmarkClassifyErrorType$' -benchmem -count=5
+      - name: After
+        run: |
+          git restore --worktree -- schemas/errors.go
+          go test ./schemas -run '^TestClassifyErrorType' -bench '^BenchmarkClassifyErrorType$' -benchmem -count=5
